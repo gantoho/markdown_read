@@ -49,20 +49,48 @@ fun CommitListScreen(
                     CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                 }
                 is CommitsUiState.Success -> {
-                    val commits = (commitsState as CommitsUiState.Success).commits
+                    val state = commitsState as CommitsUiState.Success
+                    val commits = state.commits
                     if (commits.isEmpty()) {
                         Text("没有提交记录", modifier = Modifier.align(Alignment.Center))
                     } else {
-                        LazyColumn {
-                            items(commits) { commit ->
-                                CommitItem(commit = commit, onClick = { onCommitClick(commit) })
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant
-                                )
+                        if (state.hasMore) {
+                        LaunchedEffect(commits.size) {
+                            viewModel.loadMoreCommits()
+                        }
+                    }
+
+                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                        items(commits) { commit ->
+                            CommitItem(commit = commit, onClick = { onCommitClick(commit) })
+                            HorizontalDivider(
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                                thickness = 0.5.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant
+                            )
+                        }
+                        
+                        if (state.hasMore) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (state.isLoadingMore) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    } else {
+                                        TextButton(
+                                            onClick = { viewModel.loadMoreCommits() }
+                                        ) {
+                                            Text("加载更多")
+                                        }
+                                    }
+                                }
                             }
                         }
+                    }
                     }
                 }
                 is CommitsUiState.Error -> {

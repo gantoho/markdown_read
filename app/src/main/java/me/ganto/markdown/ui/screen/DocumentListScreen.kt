@@ -29,19 +29,12 @@ fun DocumentListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val config by viewModel.config.collectAsState()
-    
-    var currentPath by remember { mutableStateOf("") }
+    val currentPath by viewModel.currentPath.collectAsState()
 
     // 处理系统返回键：如果当前在子目录，返回上一级
     BackHandler(enabled = currentPath.isNotEmpty()) {
-        val parentPath = if (currentPath.contains("/")) {
-            currentPath.substringBeforeLast("/")
-        } else {
-            ""
-        }
-        currentPath = parentPath
-        config?.let { viewModel.loadFiles(it, currentPath) }
-        onPathChange(currentPath)
+        viewModel.navigateBack()
+        onPathChange(viewModel.currentPath.value)
     }
 
     Scaffold(
@@ -62,14 +55,8 @@ fun DocumentListScreen(
                 navigationIcon = {
                     if (currentPath.isNotEmpty()) {
                         IconButton(onClick = {
-                            val parentPath = if (currentPath.contains("/")) {
-                                currentPath.substringBeforeLast("/")
-                            } else {
-                                ""
-                            }
-                            currentPath = parentPath
-                            config?.let { viewModel.loadFiles(it, currentPath) }
-                            onPathChange(currentPath)
+                            viewModel.navigateBack()
+                            onPathChange(viewModel.currentPath.value)
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回到: ${if (currentPath.contains("/")) currentPath.substringBeforeLast("/") else "根目录"}")
                         }
@@ -125,9 +112,8 @@ fun DocumentListScreen(
                                         )
                                     },
                                     modifier = Modifier.clickable {
-                                        currentPath = parentPath
-                                        config?.let { viewModel.loadFiles(it, currentPath) }
-                                        onPathChange(currentPath)
+                                        viewModel.navigateBack()
+                                        onPathChange(viewModel.currentPath.value)
                                     }
                                 )
                                 HorizontalDivider(
@@ -174,9 +160,8 @@ fun DocumentListScreen(
                                     },
                                     modifier = Modifier.clickable {
                                         if (file.type == "dir") {
-                                            currentPath = file.path
-                                            config?.let { viewModel.loadFiles(it, currentPath) }
-                                            onPathChange(currentPath)
+                                            viewModel.setPath(file.path)
+                                            onPathChange(file.path)
                                         } else {
                                             onFileClick(file)
                                         }

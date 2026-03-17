@@ -3,6 +3,8 @@ package me.ganto.markdown.ui.screen
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material3.*
@@ -53,6 +55,7 @@ fun ConfigScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding(), bottom = bottomPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -125,8 +128,9 @@ fun ConfigScreen(
                         "2. Settings -> Developer settings\n" +
                         "3. Personal access tokens -> Fine-grained tokens\n" +
                         "4. 点击 Generate new token\n" +
-                        "5. 权限(Permissions)设置: Contents 设置为 Read-only\n" +
-                        "6. 生成后复制粘贴到上方输入框",
+                        "5. 仓库选择(Repository access): 必须包含该私有仓库\n" +
+                        "6. 权限(Permissions)设置: Contents 设置为 Read-only\n" +
+                        "7. 生成后复制粘贴到上方输入框",
                         style = MaterialTheme.typography.bodySmall,
                         lineHeight = 20.sp
                     )

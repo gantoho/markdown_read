@@ -37,7 +37,8 @@ interface GitHubService {
         @Path("owner") owner: String,
         @Path("repo") repo: String,
         @Query("sha") sha: String? = null,
-        @Query("per_page") perPage: Int = 30
+        @Query("per_page") perPage: Int = 30,
+        @Query("page") page: Int = 1
     ): List<GitHubCommit>
 
     @GET("repos/{owner}/{repo}/commits/{sha}")

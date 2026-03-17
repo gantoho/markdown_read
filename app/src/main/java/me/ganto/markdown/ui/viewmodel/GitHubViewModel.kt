@@ -20,7 +20,7 @@ sealed class GitHubUiState {
 
 sealed class CommitsUiState {
     object Loading : CommitsUiState()
-    data class Success(val commits: List<GitHubCommit>) : CommitsUiState()
+    data class Success(val commits: List<GitHubCommit>, val hasMore: Boolean = true, val isLoadingMore: Boolean = false) : CommitsUiState()
     data class Error(val message: String) : CommitsUiState()
 }
 
@@ -37,12 +37,24 @@ class GitHubViewModel(application: Application) : AndroidViewModel(application) 
     private val _config = MutableStateFlow<GitHubConfig?>(null)
     val config: StateFlow<GitHubConfig?> = _config.asStateFlow()
 
+    private val _currentPath = MutableStateFlow("")
+    val currentPath: StateFlow<String> = _currentPath.asStateFlow()
+
+    private val _selectedFilePath = MutableStateFlow<String?>(null)
+    val selectedFilePath: StateFlow<String?> = _selectedFilePath.asStateFlow()
+
+    private var currentCommitPage = 1
+    private val allCommits = mutableListOf<GitHubCommit>()
+
     init {
         viewModelScope.launch {
             configStore.configFlow.collect { config ->
                 _config.value = config
                 if (config.owner.isNotBlank() && config.repo.isNotBlank()) {
-                    loadFiles(config)
+                    // 重新加载时重置状态
+                    currentCommitPage = 1
+                    allCommits.clear()
+                    loadFiles(config, _currentPath.value)
                     loadCommits(config)
                 } else {
                     _uiState.value = GitHubUiState.ConfigMissing
@@ -52,7 +64,26 @@ class GitHubViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun loadFiles(config: GitHubConfig, path: String = "") {
+    fun setPath(path: String) {
+        _currentPath.value = path
+        config.value?.let { loadFiles(it, path) }
+    }
+
+    fun setSelectedFile(path: String?) {
+        _selectedFilePath.value = path
+    }
+
+    fun navigateBack() {
+        val path = _currentPath.value
+        val parentPath = if (path.contains("/")) {
+            path.substringBeforeLast("/")
+        } else {
+            ""
+        }
+        setPath(parentPath)
+    }
+
+    fun loadFiles(config: GitHubConfig, path: String) {
         viewModelScope.launch {
             _uiState.value = GitHubUiState.Loading
             try {
@@ -64,15 +95,49 @@ class GitHubViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun loadCommits(config: GitHubConfig) {
+    fun loadCommits(config: GitHubConfig, isLoadMore: Boolean = false) {
         viewModelScope.launch {
-            _commitsState.value = CommitsUiState.Loading
-            try {
-                val commits = repository.getCommits(config)
-                _commitsState.value = CommitsUiState.Success(commits)
-            } catch (e: Exception) {
-                _commitsState.value = CommitsUiState.Error(e.message ?: "Unknown error")
+            if (isLoadMore) {
+                val currentState = _commitsState.value
+                if (currentState is CommitsUiState.Success) {
+                    _commitsState.value = currentState.copy(isLoadingMore = true)
+                }
+                currentCommitPage++
+            } else {
+                _commitsState.value = CommitsUiState.Loading
+                currentCommitPage = 1
+                allCommits.clear()
             }
+
+            try {
+                val newCommits = repository.getCommits(config, page = currentCommitPage)
+                allCommits.addAll(newCommits)
+                _commitsState.value = CommitsUiState.Success(
+                    commits = allCommits.toList(),
+                    hasMore = newCommits.size >= 30,
+                    isLoadingMore = false
+                )
+            } catch (e: Exception) {
+                if (isLoadMore) {
+                    val currentState = _commitsState.value
+                    if (currentState is CommitsUiState.Success) {
+                        _commitsState.value = currentState.copy(isLoadingMore = false)
+                    }
+                } else {
+                    _commitsState.value = CommitsUiState.Error(e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+
+    fun refreshCommits() {
+        config.value?.let { loadCommits(it) }
+    }
+
+    fun loadMoreCommits() {
+        val state = _commitsState.value
+        if (state is CommitsUiState.Success && state.hasMore && !state.isLoadingMore) {
+            config.value?.let { loadCommits(it, isLoadMore = true) }
         }
     }
 

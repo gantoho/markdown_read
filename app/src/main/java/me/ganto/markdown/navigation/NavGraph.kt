@@ -45,7 +45,7 @@ import java.nio.charset.StandardCharsets
 private const val ROUTE_LIST = "list"
 private const val ROUTE_CHANGELOG = "changelog"
 private const val ROUTE_CONFIG = "config"
-private const val ROUTE_DETAIL = "detail/{path}"
+private const val ROUTE_DETAIL = "detail"
 private const val ROUTE_DIFF = "diff/{sha}"
 
 @Composable
@@ -134,8 +134,8 @@ fun NavGraph() {
                 DocumentListScreen(
                     viewModel = viewModel,
                     onFileClick = { file ->
-                        val encodedPath = URLEncoder.encode(file.path, StandardCharsets.UTF_8.toString())
-                        navController.navigate("detail/$encodedPath")
+                        viewModel.setSelectedFile(file.path)
+                        navController.navigate(ROUTE_DETAIL)
                     },
                     onPathChange = { /* 路径变化已在 ViewModel 中处理 */ },
                     bottomPadding = innerPadding.calculateBottomPadding()
@@ -156,14 +156,9 @@ fun NavGraph() {
                     bottomPadding = innerPadding.calculateBottomPadding()
                 )
             }
-            composable(
-                route = ROUTE_DETAIL,
-                arguments = listOf(navArgument("path") { type = NavType.StringType })
-            ) { backStackEntry ->
-                val path = backStackEntry.arguments?.getString("path") ?: ""
+            composable(ROUTE_DETAIL) {
                 DocumentDetailScreen(
                     viewModel = viewModel,
-                    filePath = path,
                     onBack = { navController.popBackStack() }
                 )
             }

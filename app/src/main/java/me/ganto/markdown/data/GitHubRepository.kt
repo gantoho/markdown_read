@@ -28,7 +28,8 @@ class GitHubRepository {
                     .addHeader("User-Agent", "MarkdownReader-App")
                     .apply {
                         if (!token.isNullOrBlank()) {
-                            addHeader("Authorization", "token $token")
+                            // GitHub 推荐对于 PAT (特别是细粒度 Token) 使用 Bearer 方式
+                            addHeader("Authorization", "Bearer $token")
                         }
                     }
                     .build()
@@ -89,7 +90,19 @@ class GitHubRepository {
         val branch = if (config.branch.isBlank()) null else config.branch
         val response = service.getFileContent(config.owner, config.repo, path, branch)
         response.downloadUrl?.let { url ->
-            val client = OkHttpClient()
+            // 对于私有仓库，下载 URL 可能也需要验证头
+            val client = OkHttpClient.Builder().apply {
+                if (!config.token.isNullOrBlank()) {
+                    addInterceptor { chain ->
+                        val request = chain.request().newBuilder()
+                            .addHeader("Authorization", "Bearer ${config.token}")
+                            .addHeader("User-Agent", "MarkdownReader-App")
+                            .build()
+                        chain.proceed(request)
+                    }
+                }
+            }.build()
+            
             val request = okhttp3.Request.Builder().url(url).build()
             client.newCall(request).execute().use { res ->
                 res.body?.string() ?: ""
@@ -97,10 +110,10 @@ class GitHubRepository {
         } ?: ""
     }
 
-    suspend fun getCommits(config: GitHubConfig): List<GitHubCommit> = withContext(Dispatchers.IO) {
+    suspend fun getCommits(config: GitHubConfig, page: Int = 1): List<GitHubCommit> = withContext(Dispatchers.IO) {
         val service = createService(config.token)
         val branch = if (config.branch.isBlank()) null else config.branch
-        service.getCommits(config.owner, config.repo, branch)
+        service.getCommits(config.owner, config.repo, branch, page = page)
     }
 
     suspend fun getCommitDetail(config: GitHubConfig, sha: String): GitHubCommit = withContext(Dispatchers.IO) {
